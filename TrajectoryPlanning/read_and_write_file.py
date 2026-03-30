@@ -29,7 +29,7 @@ class ReadAndWritefile:
 
 
     # 检查路径是否存在
-    def file_path_exist_detect(file_path):
+    def file_path_exist_detect(self, file_path):
         
         if not file_path:
             raise ValueError("路径为空！")
@@ -37,9 +37,9 @@ class ReadAndWritefile:
         return 1
     
     # 检查容器数据是否存在
-    def container_exist_detect(container):
+    def container_exist_detect(self, container):
         
-        if container.size == 0:
+        if container.shape[0] == 0:
             raise ValueError("数据为空！")
         
         return 1
@@ -51,7 +51,7 @@ class ReadAndWritefile:
         
         self.file_path_exist_detect(path) # 先检查路径是否存在
 
-        container = np.loadtxt(path)
+        container = np.loadtxt(path) # type: ignore
 
         print(f"读取轨迹成功！共读取{container.shape[0]}个数据")
 
@@ -66,9 +66,9 @@ class ReadAndWritefile:
         self.container_exist_detect(container)
         self.file_path_exist_detect(path) # 检查路径是否存在
 
-        np.savetxt(path, container, fmt='%.3f')
+        np.savetxt(path, container, fmt='%.3f')  # type: ignore
 
-        print(f"输出轨迹成功！共输出{container.shape[0]}个数据，训练数据保存至{path}")
+        print(f"输出轨迹成功！共输出{container.shape[0] if container is not None else 0}个数据，训练数据保存至{path}")
 
     # 读取训练数据
     def read_training_parameters_file(self, train, read_training_parameters_file_path = None, inference = False):
@@ -78,7 +78,7 @@ class ReadAndWritefile:
         
         train_agent = train if train is not None else self.train
 
-        state_dict = torch.load(path, map_location = device)
+        state_dict = torch.load(path, map_location = device) # type: ignore
 
         # 加载模型参数
         train_agent.agent.policy.load_state_dict(state_dict)
@@ -98,7 +98,7 @@ class ReadAndWritefile:
 
         train_agent = train if train is not None else self.train
 
-        torch.save(train_agent.agent.policy.state_dict(), path)
+        torch.save(train_agent.agent.policy.state_dict(), path) # type: ignore
 
         print(f"保存成功！训练数据保存至{path}")
 

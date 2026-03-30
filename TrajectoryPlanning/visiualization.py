@@ -227,7 +227,7 @@ class Visiualization:
         # 创建滑块
         for i in range(6):
 
-            ax_slider = plt.axes([0.05, 0.85-i*0.1, 0.15, 0.03])
+            ax_slider = plt.axes((0.05, 0.85-i*0.1, 0.15, 0.03))
 
             s = Slider(
                 ax_slider,

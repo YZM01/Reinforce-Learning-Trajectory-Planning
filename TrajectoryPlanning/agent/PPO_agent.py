@@ -23,6 +23,8 @@ class ActorCritic(nn.Module):
             nn.ReLU(),
             nn.Linear(256, 256),
             nn.ReLU(),
+            nn.Linear(256, 256),
+            nn.ReLU(),
             nn.Linear(256, action_dim)
         )
 
@@ -31,6 +33,8 @@ class ActorCritic(nn.Module):
 
         self.critic = nn.Sequential(
             nn.Linear(state_dim, 256),
+            nn.ReLU(),
+            nn.Linear(256, 256),
             nn.ReLU(),
             nn.Linear(256, 256),
             nn.ReLU(),
@@ -43,22 +47,22 @@ class ActorCritic(nn.Module):
         std = torch.exp(self.log_std)
 
         dist = Normal(mean, std) # 创建一个分布库，用于构建一个正态分布对象，均值和标准差由上一步计算出
-        origin_action = dist.sample()
+        action = dist.sample()
 
-        action = torch.tanh(origin_action)
-        action = torch.clamp(action, -0.05, 0.05)
+        # action = 0.2 * torch.tanh(action)
+        # action = torch.clamp(action, -0.02, 0.02)
 
-        log_prob = dist.log_prob(origin_action).sum(dim=-1)
+        log_prob = dist.log_prob(action).sum(dim=-1)
 
-        return action, origin_action, log_prob
+        return action, log_prob
 
-    def evaluate(self, state, origin_action):
+    def evaluate(self, state, action):
         mean = self.actor(state)
         std = torch.exp(self.log_std)
 
         dist = Normal(mean, std)
 
-        log_prob = dist.log_prob(origin_action).sum(dim=-1)
+        log_prob = dist.log_prob(action).sum(dim=-1)
         entropy = dist.entropy().sum(dim=-1) # 计算熵，将其作为一个奖励加入至Loss函数中，用于防止网络过早陷入局部最优
         value = self.critic(state)
 
@@ -68,7 +72,6 @@ class Memory:
     def __init__(self):
         self.states = []
         self.actions = []
-        self.origin_actions = []
         self.logprobs = []
         self.rewards = []
         self.dones = []
@@ -85,10 +88,11 @@ class PPOAgent:
         self.gamma = 0.99
         self.eps_clip = 0.2 # 截断参数
         self.K_epochs = 10
+        self.loss = 0
 
     def update(self):
         states = torch.stack(self.memory.states).to(device)
-        origin_actions = torch.stack(self.memory.origin_actions).to(device)
+        actions = torch.stack(self.memory.actions).to(device)
         old_logprobs = torch.stack(self.memory.logprobs).to(device)
         rewards = self.memory.rewards
         dones = self.memory.dones
@@ -106,7 +110,7 @@ class PPOAgent:
         returns = (returns - returns.mean()) / (returns.std() + 1e-8)
 
         for _ in range(self.K_epochs):
-            logprobs, state_values, entropy = self.policy.evaluate(states, origin_actions)
+            logprobs, state_values, entropy = self.policy.evaluate(states, actions)
 
             ratios = torch.exp(logprobs - old_logprobs.detach())
             advantages = returns - state_values.detach()
@@ -115,13 +119,19 @@ class PPOAgent:
             surr1 = ratios * advantages
             surr2 = torch.clamp(ratios, 1 - self.eps_clip, 1 + self.eps_clip) * advantages
 
-            loss = -torch.min(surr1, surr2) \
-                   + 0.5 * (returns - state_values).pow(2) \
-                   - 0.01 * entropy
+            loss = (
+                -torch.min(surr1, surr2)
+                + 0.5 * (returns - state_values).pow(2)
+                # - 0.01 * entropy
+            )
+            
+            # loss = -torch.min(surr1, surr2)
 
             self.optimizer.zero_grad()
             loss.mean().backward()
             self.optimizer.step()
+
+            self.loss = np.array(loss.mean().item())
 
 
     
